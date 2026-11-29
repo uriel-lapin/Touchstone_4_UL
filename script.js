@@ -4,20 +4,22 @@
 
    Methods used here are the ones taught in the course tutorials:
    document.getElementById, addEventListener, innerHTML, style.display,
-   localStorage.setItem/getItem, split, functions, arrays, objects, loops.
+   localStorage.setItem/getItem, split, parseInt, functions, arrays,
+   objects, loops.
 */
 
-/* An array of product objects. The Save buttons use these ids. */
+/* An array of product objects. The Save buttons use these ids.
+   value is the number used for the estimated total; null means "quote only". */
 var PRODUCT_CATALOG = [
-	{ id: "sourdough-loaf", name: "Sourdough Loaf", category: "Artisanal Breads", price: "$6.50" },
-	{ id: "rye-loaf", name: "Rye Loaf", category: "Artisanal Breads", price: "$7.00" },
-	{ id: "french-baguette", name: "French Baguette", category: "Artisanal Breads", price: "$4.50" },
-	{ id: "cookies", name: "Cookies (assorted)", category: "Fresh Pastries", price: "$4.00/lb" },
-	{ id: "donuts", name: "Donuts", category: "Fresh Pastries", price: "$2.50 or $25/dozen" },
-	{ id: "breakfast-muffins", name: "Breakfast Muffins", category: "Fresh Pastries", price: "$3.50" },
-	{ id: "birthday-cakes", name: "Birthday Cakes", category: "Cakes & Specialty Desserts", price: "Made to order" },
-	{ id: "wedding-cakes", name: "Wedding Cakes", category: "Cakes & Specialty Desserts", price: "Made to order" },
-	{ id: "special-event-desserts", name: "Special Event Desserts", category: "Cakes & Specialty Desserts", price: "Made to order" }
+	{ id: "sourdough-loaf", name: "Sourdough Loaf", category: "Artisanal Breads", price: "$6.50", value: 6.50 },
+	{ id: "rye-loaf", name: "Rye Loaf", category: "Artisanal Breads", price: "$7.00", value: 7.00 },
+	{ id: "french-baguette", name: "French Baguette", category: "Artisanal Breads", price: "$4.50", value: 4.50 },
+	{ id: "cookies", name: "Cookies (assorted)", category: "Fresh Pastries", price: "$4.00/lb", value: 4.00 },
+	{ id: "donuts", name: "Donuts", category: "Fresh Pastries", price: "$2.50 or $25/dozen", value: 2.50 },
+	{ id: "breakfast-muffins", name: "Breakfast Muffins", category: "Fresh Pastries", price: "$3.50", value: 3.50 },
+	{ id: "birthday-cakes", name: "Birthday Cakes", category: "Cakes & Specialty Desserts", price: "Made to order", value: null },
+	{ id: "wedding-cakes", name: "Wedding Cakes", category: "Cakes & Specialty Desserts", price: "Made to order", value: null },
+	{ id: "special-event-desserts", name: "Special Event Desserts", category: "Cakes & Specialty Desserts", price: "Made to order", value: null }
 ];
 
 var FAVORITES_KEY = "northStarFavorites";
@@ -26,13 +28,32 @@ var FAVORITES_KEY = "northStarFavorites";
    Favorites: read, write, and change the saved list
 ------------------------------------------------------------------ */
 
-/* Load the saved product ids as an array from localStorage. */
+/* Load the saved items as an array of {id, qty} objects from localStorage.
+   Stored text looks like: sourdough-loaf:2,cookies:1 */
 function getFavorites() {
 	var saved = localStorage.getItem(FAVORITES_KEY);
 	if (saved === null || saved === "") {
 		return [];
 	}
-	return saved.split(",");
+
+	var entries = saved.split(",");
+	var list = [];
+
+	for (var i = 0; i < entries.length; i++) {
+		var colon = entries[i].indexOf(":");
+		if (colon === -1) {
+			/* Older lists stored only ids, so give them a quantity of 1. */
+			list.push({ id: entries[i], qty: 1 });
+		} else {
+			var qty = parseInt(entries[i].substring(colon + 1), 10);
+			if (qty < 1 || isNaN(qty)) {
+				qty = 1;
+			}
+			list.push({ id: entries[i].substring(0, colon), qty: qty });
+		}
+	}
+
+	return list;
 }
 
 /* Save the array back to localStorage as one string. */
@@ -42,7 +63,7 @@ function saveFavorites(list) {
 		if (text !== "") {
 			text += ",";
 		}
-		text += list[i];
+		text += list[i].id + ":" + list[i].qty;
 	}
 	localStorage.setItem(FAVORITES_KEY, text);
 }
@@ -60,27 +81,62 @@ function findProduct(id) {
 /* Check if a product id is already saved. */
 function isFavorite(id, list) {
 	for (var i = 0; i < list.length; i++) {
-		if (list[i] === id) {
+		if (list[i].id === id) {
 			return true;
 		}
 	}
 	return false;
 }
 
-/* Add a product to favorites, or remove it if it is already there. */
+/* Find one saved item so its quantity can be changed. */
+function findFavorite(id, list) {
+	for (var i = 0; i < list.length; i++) {
+		if (list[i].id === id) {
+			return list[i];
+		}
+	}
+	return null;
+}
+
+/* Add a product to favorites with a quantity of 1, or remove it. */
 function toggleFavorite(id) {
 	var list = getFavorites();
 
 	if (isFavorite(id, list)) {
 		var updated = [];
 		for (var i = 0; i < list.length; i++) {
-			if (list[i] !== id) {
+			if (list[i].id !== id) {
 				updated.push(list[i]);
 			}
 		}
 		saveFavorites(updated);
 	} else {
-		list.push(id);
+		list.push({ id: id, qty: 1 });
+		saveFavorites(list);
+	}
+
+	refreshFavoritesUI();
+}
+
+/* Change the quantity of one saved item, keeping it between 1 and 99. */
+function updateQuantity(id) {
+	var input = document.getElementById("qty-" + id);
+	if (input === null) {
+		return;
+	}
+
+	var qty = parseInt(input.value, 10);
+	if (qty < 1 || isNaN(qty)) {
+		qty = 1;
+	}
+	if (qty > 99) {
+		qty = 99;
+	}
+
+	var list = getFavorites();
+	var item = findFavorite(id, list);
+	if (item !== null) {
+		item.qty = qty;
 		saveFavorites(list);
 	}
 
@@ -124,11 +180,14 @@ function getFavoritesHTML() {
 	var html = "";
 
 	for (var i = 0; i < list.length; i++) {
-		var product = findProduct(list[i]);
+		var product = findProduct(list[i].id);
 		if (product !== null) {
 			html += '<li class="favorite-item"><span class="favorite-item-info"><strong>' + product.name +
 				'</strong><br><small>' + product.category + " - " + product.price +
-				'</small></span><button type="button" class="remove-favorite" id="remove-' + product.id +
+				'</small></span><span class="qty-control"><label for="qty-' + product.id +
+				'">Qty</label> <input type="number" id="qty-' + product.id +
+				'" min="1" max="99" value="' + list[i].qty +
+				'"></span><button type="button" class="remove-favorite" id="remove-' + product.id +
 				'">Remove</button></li>';
 		}
 	}
@@ -142,12 +201,15 @@ function getFavoritesNames() {
 	var names = "";
 
 	for (var i = 0; i < list.length; i++) {
-		var product = findProduct(list[i]);
+		var product = findProduct(list[i].id);
 		if (product !== null) {
 			if (names !== "") {
 				names += ", ";
 			}
 			names += product.name;
+			if (list[i].qty > 1) {
+				names += " x" + list[i].qty;
+			}
 		}
 	}
 
@@ -164,10 +226,21 @@ function attachRemoveHandler(id) {
 	}
 }
 
-/* Connect all Remove buttons shown on the current page. */
+/* Add a change handler to one quantity input after it is created. */
+function attachQuantityHandler(id) {
+	var input = document.getElementById("qty-" + id);
+	if (input !== null) {
+		input.addEventListener("change", function () {
+			updateQuantity(id);
+		});
+	}
+}
+
+/* Connect the Remove buttons and quantity inputs shown on this page. */
 function attachRemoveHandlers() {
 	for (var i = 0; i < PRODUCT_CATALOG.length; i++) {
 		attachRemoveHandler(PRODUCT_CATALOG[i].id);
+		attachQuantityHandler(PRODUCT_CATALOG[i].id);
 	}
 }
 
@@ -182,6 +255,41 @@ function updateCounts() {
 	}
 	if (panelCount !== null) {
 		panelCount.innerHTML = count;
+	}
+}
+
+/* Add up priced items and show an estimated total on the Products page. */
+function updateTotal() {
+	var row = document.getElementById("favorites-total-row");
+	if (row === null) {
+		return;
+	}
+
+	var list = getFavorites();
+	var total = 0;
+	var hasCustomItem = false;
+
+	for (var i = 0; i < list.length; i++) {
+		var product = findProduct(list[i].id);
+		if (product !== null) {
+			if (product.value === null) {
+				hasCustomItem = true;
+			} else {
+				total += product.value * list[i].qty;
+			}
+		}
+	}
+
+	row.style.display = (list.length === 0) ? "none" : "block";
+
+	var amount = document.getElementById("favorites-total");
+	if (amount !== null) {
+		amount.innerHTML = total.toFixed(2);
+	}
+
+	var note = document.getElementById("favorites-quote-note");
+	if (note !== null) {
+		note.style.display = hasCustomItem ? "inline" : "none";
 	}
 }
 
@@ -230,6 +338,7 @@ function refreshFavoritesUI() {
 	updateSaveButtons();
 	updateCounts();
 	renderFavoritesPanel();
+	updateTotal();
 	renderBanner();
 }
 

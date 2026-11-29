@@ -614,3 +614,37 @@ textarea[aria-invalid="true"] {
         padding: 0;
     }
 }
+
+/* Quantity control for each saved favorite */
+.qty-control {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 0 0 auto;
+}
+
+.qty-control label {
+    font-size: 13px;
+    font-weight: bold;
+}
+
+input[type="number"] {
+    width: 70px;
+    padding: 6px;
+    border: 1px solid #B85D38;
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 14px;
+}
+
+/* Estimated total under the saved-items list */
+.favorites-total {
+    margin: 12px 0 0;
+    padding-top: 10px;
+    border-top: 1px dashed #B85D38;
+    text-align: right;
+}
+
+.quote-note {
+    font-size: 13px;
+    font-style: italic;
+}
